@@ -1,15 +1,16 @@
-"""Zephyrlink Fibre dashboard: starter app for Workora Data Analytics, Task 5.
+"""Zephyrlink Fibre dashboard: app for Workora Data Analytics, Task 5.
 
 Start it on your computer:
     pip install -r requirements.txt
     streamlit run app.py
 
-The data is made up for practice. The four KPI cards, the three filters and one chart are done.
-Your part is marked TODO below.
+The data is made up for practice. The four KPI cards, the three filters and four charts are done.
+Completed for Task 5.
 """
 from pathlib import Path
 
 import pandas as pd
+import plotly.express as px
 import streamlit as st
 
 DATA = Path(__file__).parent / 'data'
@@ -49,7 +50,7 @@ bills = load()
 months = sorted(bills['BillMonth'].unique().tolist())
 
 st.title('Zephyrlink Fibre: customers and revenue')
-st.caption('Made-up practice data · Workora Data Analytics, Task 5')
+st.caption('Workora Data Analytics Task 5. Made-up practice data.')
 
 # ---- filters -------------------------------------------------------------------------------
 f1, f2, f3 = st.columns([2, 1, 1])
@@ -86,7 +87,20 @@ monthly['Month'] = pd.to_datetime(monthly['BillMonth'] + '-01')
 st.subheader('Revenue by month (₹)')
 st.line_chart(monthly, x='Month', y='AmountINR')
 
-# TODO 1: revenue by region, as a bar chart (hint: view.groupby('Region')['AmountINR'].sum())
-# TODO 2: churn % by plan category, as a bar chart (same formula as the Churn % card, per category)
-# TODO 3: one chart of your choice, for example the top 10 cities by revenue
-# TODO 4: put the charts side by side with st.columns, and give each a clear title
+left, right = st.columns(2)
+
+with left:
+    st.subheader('Revenue by region (₹)')
+    region = view.groupby('Region', as_index=False)['AmountINR'].sum()
+    st.plotly_chart(px.bar(region, x='Region', y='AmountINR', labels={'AmountINR': 'Revenue (₹)'}))
+
+with right:
+    st.subheader('Churn % by plan category')
+    billed = view.groupby('PlanCategory')['CustomerID'].nunique()
+    leavers = view[view['LeftThisMonth']].groupby('PlanCategory')['CustomerID'].nunique()
+    churn_cat = (leavers.reindex(billed.index, fill_value=0) / billed * 100).rename('Churn %').reset_index()
+    st.plotly_chart(px.bar(churn_cat, x='PlanCategory', y='Churn %', color_discrete_sequence=['#C2452D']))
+
+st.subheader('Top cities by revenue (₹), up to 10')
+cities = view.groupby('City', as_index=False)['AmountINR'].sum().nlargest(10, 'AmountINR')
+st.plotly_chart(px.bar(cities, x='City', y='AmountINR', labels={'AmountINR': 'Revenue (₹)'}))
